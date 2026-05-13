@@ -1,203 +1,30 @@
-# E-Ticket Booking System - Project Implementation Complete
+# Implementation Summary
 
-## 📋 Executive Summary
+Concise overview of the backend features and architecture in this repository.
 
-Dự án E-Ticket Booking System đã được triển khai thành công với kiến trúc:
-- **Monolithic Application** (không microservices)
-- **Async Event-Driven Architecture** (sử dụng Kafka)
-- **Caching Layer** (Redis)
-- **Persistent Storage** (PostgreSQL)
+## Scope
 
-**Total Files Created: 55+ Java files**
+- Monolithic Spring Boot service with REST APIs for users, movies, theaters, showtimes, bookings, payments, and reviews.
+- PostgreSQL persistence with UUID identifiers and explicit relationships.
+- Redis cache for hot read paths and Redis-backed HTTP sessions.
+- Kafka event publishing for booking, payment, and review workflows.
 
----
+## Key behaviors
 
-## 🏗️ Project Structure
+- JWT-based authentication with role-based authorization at controller/service boundaries.
+- Booking flow with seat availability checks and booking reference generation.
+- Payment flow with status transitions and Kafka event emission.
+- Review flow with duplicate review prevention and rating aggregation.
 
-```
-src/main/java/com/ticketbooking/e_ticket/
-├── entity/                  (8 JPA Entities)
-│   ├── User.java
-│   ├── Movie.java
-│   ├── Theater.java
-│   ├── ShowTime.java
-│   ├── Seat.java
-│   ├── Booking.java
-│   ├── Payment.java
-│   └── Review.java
-│
-├── repository/              (8 Repository Interfaces)
-│   ├── UserRepository.java
-│   ├── MovieRepository.java
-│   ├── TheaterRepository.java
-│   ├── ShowTimeRepository.java
-│   ├── SeatRepository.java
-│   ├── BookingRepository.java
-│   ├── PaymentRepository.java
-│   └── ReviewRepository.java
-│
-├── service/                 (7 Service Interfaces + 7 Implementations)
-│   ├── MovieService.java / MovieServiceImpl.java
-│   ├── TheaterService.java / TheaterServiceImpl.java
-│   ├── ShowTimeService.java / ShowTimeServiceImpl.java
-│   ├── BookingService.java / BookingServiceImpl.java
-│   ├── PaymentService.java / PaymentServiceImpl.java
-│   ├── ReviewService.java / ReviewServiceImpl.java
-│   └── UserService.java / UserServiceImpl.java
-│
-├── controller/              (7 Controller Classes)
-│   ├── MovieController.java (7 endpoints)
-│   ├── TheaterController.java (7 endpoints)
-│   ├── ShowTimeController.java (7 endpoints)
-│   ├── BookingController.java (6 endpoints)
-│   ├── PaymentController.java (5 endpoints)
-│   ├── ReviewController.java (7 endpoints)
-│   └── UserController.java (5 endpoints)
-│
-├── dto/                     (21 DTO Classes)
-│   ├── MovieDTO.java + Requests
-│   ├── UserDTO.java + LoginResponse + Requests
-│   ├── TheaterDTO.java + Requests
-│   ├── ShowTimeDTO.java + Requests
-│   ├── BookingDTO.java + Requests
-│   ├── PaymentDTO.java + Requests
-│   └── ReviewDTO.java + Requests
-│
-├── event/                   (3 Event Models + 4 Consumers)
-│   ├── BookingEvent.java
-│   ├── PaymentEvent.java
-│   ├── ReviewEvent.java
-│   ├── consumer/
-│   │   ├── BookingEventConsumer.java
-│   │   ├── EmailNotificationConsumer.java
-│   │   ├── CacheUpdateConsumer.java
-│   │   └── AnalyticsConsumer.java
-│
-├── exception/               (4 Custom Exceptions)
-│   ├── ResourceNotFoundException.java
-│   ├── BookingException.java
-│   ├── PaymentException.java
-│   └── AuthenticationException.java
-│
-├── config/                  (4 Configuration Classes)
-│   ├── KafkaConfig.java (Kafka producers for 3 event types)
-│   ├── GlobalExceptionHandler.java (@RestControllerAdvice)
-│   ├── AppConfig.java (PasswordEncoder, RestTemplate)
-│   └── SecurityConfig.java (if needed)
-│
-├── util/                    (1 Utility Class)
-│   └── JwtProvider.java (JWT token generation/validation)
-│
-└── ETicketApplication.java  (Main class with @EnableKafka, @EnableCaching)
-```
+## Data model (high level)
 
----
+- Core entities: User, Movie, Theater, ShowTime, Seat, Booking, Payment, Review.
+- Relationships are enforced via foreign keys (see entity mappings and migration scripts).
 
-## 🔄 Kafka Event Flow Architecture
+## Operational notes
 
-```
-┌─────────────────┐
-│  Booking Event  │
-└────────┬────────┘
-         │
-    Publishes to Topic: "booking-events"
-         │
-    ┌────┴─────┬──────────┬────────────┐
-    │           │          │            │
-    ▼           ▼          ▼            ▼
-┌─────────┐ ┌────────┐ ┌──────┐ ┌──────────┐
-│Booking  │ │ Email  │ │Cache │ │Analytics │
-│Consumer │ │Notif   │ │Update│ │Consumer  │
-└─────────┘ └────────┘ └──────┘ └──────────┘
-   │            │          │           │
-   ▼            ▼          ▼           ▼
-Log Event   Send Email  Invalidate  Record
-             & SMS      Redis Cache Metrics
-
-Time: Event published → All consumers process in ~50-100ms (async)
-```
-
----
-
-## 📊 Features Implemented
-
-### 1. User Management (7 endpoints)
-- ✅ Register user (public)
-- ✅ Login with JWT token generation
-- ✅ Get user profile
-- ✅ Update user profile
-- ✅ Delete user account
-
-### 2. Movie Management (7 endpoints)
-- ✅ List all active movies
-- ✅ Search by title/genre
-- ✅ Get top-rated movies
-- ✅ Create/Update/Delete movies (admin)
-
-### 3. Theater Management (7 endpoints)
-- ✅ List all theaters
-- ✅ Search by city/name
-- ✅ Create/Update/Delete theaters (admin)
-
-### 4. ShowTime Management (7 endpoints)
-- ✅ List showtimes by movie/theater
-- ✅ Get upcoming showtimes
-- ✅ Search by date range
-- ✅ Create/Update/Delete showtimes (admin)
-
-### 5. Booking System (6 endpoints) ⭐ WITH KAFKA
-- ✅ Create booking (Publishes: booking.created event)
-- ✅ Get booking history
-- ✅ Update booking status (Publishes: booking.confirmed/cancelled)
-- ✅ Cancel booking (Releases seats, publishes event)
-- ✅ Automatic seat locking
-
-### 6. Payment Processing (5 endpoints) ⭐ WITH KAFKA
-- ✅ Process payment (Publishes: payment.success/failed)
-- ✅ Get payment by transaction ID
-- ✅ Refund payment
-- ✅ 95% success rate simulation
-
-### 7. Reviews & Ratings (7 endpoints) ⭐ WITH KAFKA
-- ✅ Create review (Publishes: review.created event)
-- ✅ Update/Delete reviews
-- ✅ Get reviews by movie
-- ✅ Calculate average rating
-- ✅ Prevent duplicate reviews per user
-
----
-
-## 🚀 Key Technologies
-
-| Component | Technology | Version |
-|-----------|-----------|---------|
-| Language | Java | 21 LTS |
-| Framework | Spring Boot | 4.0.6 |
-| Database | PostgreSQL | 15+ |
-| Cache | Redis | 7.0+ |
-| Message Queue | Apache Kafka | 3.6+ |
-| Authentication | JWT | jjwt 0.12+ |
-| Logging | SLF4J | 2.x |
-| Build Tool | Maven | 3.9+ |
-| Documentation | Swagger/OpenAPI | 3.0+ |
-| Testing | JUnit 5 + Mockito | 5.x |
-
----
-
-## 🔐 Security Features
-
-- ✅ **JWT Token-based Authentication**
-  - HS256 algorithm
-  - 24-hour expiration
-  - Role-based access control (USER, ADMIN)
-
-- ✅ **Password Encryption**
-  - BCrypt hashing
-  - Secure password storage
-
-- ✅ **Global Exception Handler**
-  - Standardized error responses
-  - Secure error messages (no stack traces)
+- Flyway migrations are stored under [src/main/resources/db/migration](src/main/resources/db/migration).
+- Docker Compose provides Postgres, Redis, Kafka, Zookeeper, pgAdmin, and Kafka UI for local development.
 
 - ✅ **Data Validation**
   - Email uniqueness check

@@ -1,203 +1,41 @@
-# 👨‍💻 E-Ticket System - Development Guide
+# Development Guide
 
-## 🎯 Feature Structure
+This document describes the minimal conventions used in this repository.
 
-Mỗi feature nên theo cấu trúc sau:
+## Structure
 
 ```
-Feature: Booking Management
-├── Controller:     BookingController.java
-├── Service:        BookingService.java, BookingServiceImpl.java  
-├── Repository:     BookingRepository.java
-├── Entity:         Booking.java
-├── DTO:            BookingRequest.java, BookingResponse.java
-├── Event:          BookingEventPublisher.java (Kafka)
-├── Tests:          BookingServiceTest.java, BookingControllerTest.java
-└── Migration:      V1__create_bookings_table.sql
+src/main/java/com/ticketbooking/e_ticket/
+  controller/  REST endpoints
+  service/     business logic
+  repository/  data access
+  entity/      JPA entities
+  dto/         request/response models
+  event/       Kafka events and consumers
+  config/      security + infrastructure config
 ```
 
----
+## Adding a feature
 
-## 📝 Complete Feature Example: Movie Management
+1) Add or update entity + repository.
+2) Add request/response DTOs with validation annotations.
+3) Implement service methods with clear exceptions.
+4) Expose endpoints in controller and secure with Spring Security.
+5) Update cache eviction if data is mutable.
+6) Add or update Flyway migration if schema changes.
 
-### Step 1: Create Entity
+## Style guidelines
 
-**File: `src/main/java/com/ticketbooking/e_ticket/entity/Movie.java`**
+- Keep controllers thin; put logic in services.
+- Use UUID identifiers across APIs.
+- Prefer explicit DTOs for create/update requests.
+- Include validation on request DTOs and use `@Valid` in controllers.
 
-```java
-package com.ticketbooking.e_ticket.entity;
+## Running tests
 
-import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-
-@Entity
-@Table(name = "movies")
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class Movie {
-    
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-    
-    @Column(nullable = false, length = 255)
-    private String title;
-    
-    @Column(columnDefinition = "TEXT")
-    private String description;
-    
-    @Column(length = 100)
-    private String genre;
-    
-    @Column(name = "duration_minutes")
-    private Integer durationMinutes;
-    
-    @Column(length = 20)
-    private String rating; // G, PG, PG-13, R
-    
-    @Column(name = "poster_url", length = 500)
-    private String posterUrl;
-    
-    @Column(name = "release_date")
-    private LocalDate releaseDate;
-    
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
-    
-    @UpdateTimestamp
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
-}
+```bash
+./mvnw test
 ```
-
-### Step 2: Create Repository
-
-**File: `src/main/java/com/ticketbooking/e_ticket/repository/MovieRepository.java`**
-
-```java
-package com.ticketbooking.e_ticket.repository;
-
-import com.ticketbooking.e_ticket.entity.Movie;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
-
-import java.util.List;
-
-@Repository
-public interface MovieRepository extends JpaRepository<Movie, Long> {
-    
-    List<Movie> findByGenre(String genre);
-    
-    List<Movie> findByTitleContainingIgnoreCase(String title);
-    
-    Page<Movie> findAll(Pageable pageable);
-    
-    @Query("SELECT m FROM Movie m WHERE m.genre = :genre ORDER BY m.title ASC")
-    List<Movie> findMoviesByGenreCustom(@Param("genre") String genre);
-}
-```
-
-### Step 3: Create DTOs
-
-**File: `src/main/java/com/ticketbooking/e_ticket/dto/MovieRequest.java`**
-
-```java
-package com.ticketbooking.e_ticket.dto;
-
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Min;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-import java.time.LocalDate;
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class MovieRequest {
-    
-    @NotBlank(message = "Title is required")
-    private String title;
-    
-    private String description;
-    
-    @NotBlank(message = "Genre is required")
-    private String genre;
-    
-    @NotNull(message = "Duration is required")
-    @Min(value = 1, message = "Duration must be at least 1 minute")
-    private Integer durationMinutes;
-    
-    private String rating;
-    
-    private String posterUrl;
-    
-    private LocalDate releaseDate;
-}
-```
-
-**File: `src/main/java/com/ticketbooking/e_ticket/dto/MovieResponse.java`**
-
-```java
-package com.ticketbooking.e_ticket.dto;
-
-import com.ticketbooking.e_ticket.entity.Movie;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class MovieResponse {
-    
-    private Long id;
-    private String title;
-    private String description;
-    private String genre;
-    private Integer durationMinutes;
-    private String rating;
-    private String posterUrl;
-    private LocalDate releaseDate;
-    private LocalDateTime createdAt;
-    
-    public static MovieResponse fromEntity(Movie movie) {
-        return new MovieResponse(
-            movie.getId(),
-            movie.getTitle(),
-            movie.getDescription(),
-            movie.getGenre(),
-            movie.getDurationMinutes(),
-            movie.getRating(),
-            movie.getPosterUrl(),
-            movie.getReleaseDate(),
-            movie.getCreatedAt()
-        );
-    }
-}
-```
-
-### Step 4: Create Service Interface
-
-**File: `src/main/java/com/ticketbooking/e_ticket/service/MovieService.java`**
 
 ```java
 package com.ticketbooking.e_ticket.service;
