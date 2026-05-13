@@ -1,0 +1,118 @@
+server:
+  port: 8083
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: e-ticket
+
+  # Database Configuration
+  datasource:
+    url: jdbc:postgresql://localhost:5433/e_ticket_db
+    username: e_ticket_user
+    password: e_ticket_pass
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 20000
+
+  # JPA/Hibernate Configuration
+  jpa:
+    hibernate:
+      ddl-auto: update
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    properties:
+      hibernate:
+        format_sql: true
+        use_sql_comments: true
+    show-sql: false
+
+  # Redis Configuration
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 2000ms
+      jedis:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+  
+  # Redis Session Configuration
+  session:
+    store-type: redis
+    redis:
+      namespace: e-ticket:session
+
+  # Kafka Configuration
+  kafka:
+    bootstrap-servers: localhost:9093
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        linger.ms: 10
+    consumer:
+      bootstrap-servers: localhost:9093
+      group-id: e-ticket-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+
+  # Jackson Configuration
+  jackson:
+    time-zone: UTC
+
+  # Flyway Configuration
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+  # Logging Configuration
+logging:
+  level:
+    root: INFO
+    com.ticketbooking: DEBUG
+    org.springdoc: DEBUG
+    org.springframework.web: INFO
+    org.hibernate: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/e-ticket.log
+    max-size: 10MB
+    max-history: 30
+
+# JWT Configuration
+app:
+  jwt:
+    secret: your-secret-key-change-this-in-production-at-least-256-bits-long
+    expiration: 900000 # 15 minutes in milliseconds
+    refresh-expiration: 604800000 # 7 days in milliseconds
+
+# Management Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+# Springdoc OpenAPI Configuration
+springdoc:
+  swagger-ui:
+    enabled: true
+  api-docs:
+    enabled: true
